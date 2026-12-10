@@ -1,5 +1,5 @@
 terraform {
-  required_version = ">= 1.6"
+  required_version = ">= 1.16"
 
   required_providers {
     # Only provider needed: the VPC, the cluster and its node pools are all
@@ -7,13 +7,13 @@ terraform {
     # `providers = { vultr = vultr }`.
     #
     # There is deliberately no helm/kubernetes here. Everything deployed *into*
-    # the cluster lives in modules/kubernetes_base, which takes those providers
-    # from its caller.
-    # Must match the root module. 2.33.0 added the
-    # `vultr_kubernetes_kubeconfig` data source used in outputs.tf.
+    # the cluster is a consuming root module's concern, not this module's.
+    #
+    # Floor at 2.33: that's when `vultr_kubernetes_kubeconfig` (used in
+    # outputs.tf) was added. Accept anything newer in the 2.x line.
     vultr = {
       source  = "vultr/vultr"
-      version = "2.33.1"
+      version = "~> 2.33"
     }
   }
 }

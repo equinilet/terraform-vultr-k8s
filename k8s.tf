@@ -85,12 +85,10 @@ resource "vultr_kubernetes" "this" {
       # what the autoscaler reads.
       node_pools[0].node_quantity,
 
-      # The vultr provider is a local dev build (~/go/bin) and never reads the
-      # node pool `plan` back after a resize: the infra cluster's default pool is
-      # resized to vc2-4c-8gb on Vultr, but every plan still shows
-      # `vc2-2c-4gb -> vc2-4c-8gb` and every apply re-runs the resize with no
-      # effect on state. Ignore it so apply stops re-attempting the resize; drop
-      # this once the provider is fixed (MES-536).
+      # The vultr provider never reads the node pool `plan` back after a resize,
+      # so a pool resized out-of-band keeps diffing on every plan and every apply
+      # re-runs the resize with no effect on state. Ignore it so apply stops
+      # re-attempting the resize; drop this once the provider is fixed upstream.
       node_pools[0].plan,
     ]
   }

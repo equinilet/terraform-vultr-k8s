@@ -121,7 +121,7 @@ output "vpc" {
 # valid host and CA but no credentials whatsoever, and the API server answers
 # as `User "system:anonymous"`:
 #
-#   namespaces "observability" is forbidden: User "system:anonymous" cannot get
+#   namespaces "default" is forbidden: User "system:anonymous" cannot get
 #   resource "namespaces" in API group ""
 #
 # which reads like an RBAC problem and points nowhere near this file.

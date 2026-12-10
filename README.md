@@ -1,10 +1,13 @@
-# kubernetes_cluster
+# terraform-vultr-k8s
 
-Provisions a managed Kubernetes cluster and hands back its kubeconfig.
+Standalone Terraform module that provisions a managed Kubernetes cluster on
+**Vultr Kubernetes Engine (VKE)** and hands back its kubeconfig, ready to feed
+into the Kubernetes and Helm providers.
 
-The first (and currently only) implementation targets **Vultr Kubernetes Engine
-(VKE)** via the [`vultr/vultr`](https://registry.terraform.io/providers/vultr/vultr/latest)
-provider, so `vultr` is the only provider the module requires from its caller.
+It targets VKE via the
+[`vultr/vultr`](https://registry.terraform.io/providers/vultr/vultr/latest)
+provider, so `vultr` is the only provider the module requires from its caller
+(passed through with `providers = { vultr = vultr }`).
 
 Terraform calls the cluster inline node pool `tf-vke-default`; VKE only accepts
 one node pool on cluster creation, so any further pools are created with the
@@ -75,46 +78,63 @@ outputs once the cluster exists.
 
 ## Minimal cluster
 
-With no optional variables set the module creates the smallest cluster VKE
-accepts:
+`name`, `region`, `kubernetes_version` and `node_pool_plan` are required; every
+other input has a default. With just those four set the module creates the
+smallest cluster VKE accepts:
 
 | | |
 |---|---|
-| Region | `lhr` |
+| Region | whatever `region` you pass (e.g. `lhr`) |
+| Kubernetes version | whatever `kubernetes_version` you pass |
 | Control planes | single (no HA) |
 | Managed firewall | off |
 | Node pools | one, labelled `<name>-default` |
 | Nodes | 1 |
-| Node plan | `vc2-1c-2gb` — 1 vCPU / 2 GB / 55 GB SSD |
+| Node plan | whatever `node_pool_plan` you pass (e.g. `vc2-1c-2gb` — 1 vCPU / 2 GB / 55 GB SSD) |
 | Autoscaler | off |
 
-That is ~$10/month for the single worker node, plus the control plane.
+At the smallest plan that is roughly $10/month for the single worker node, plus
+the control plane.
 
 ## Usage
 
 ```hcl
 module "kubernetes_cluster" {
-  source = "./modules/kubernetes_cluster"
+  source  = "equinilet/terraform-vultr-k8s/vultr"
+  version = "0.1.0"
 
   providers = {
     vultr = vultr
   }
 
-  name = "mes-prod"
+  name               = "example"
+  region             = "lhr"
+  kubernetes_version = "v1.37.1+1"
+  node_pool_plan     = "vc2-1c-2gb"
 }
+```
+
+To iterate against a local checkout of this repository, point `source` at the
+local path or a git ref instead of the registry:
+
+```hcl
+  source = "../terraform-vultr-k8s"
+  # or
+  source = "git::ssh://git@github.com/equinilet/terraform-vultr-k8s.git?ref=feature-branch"
 ```
 
 ### Larger cluster
 
 ```hcl
 module "kubernetes_cluster" {
-  source = "./modules/kubernetes_cluster"
+  source  = "equinilet/terraform-vultr-k8s/vultr"
+  version = "0.1.0"
 
   providers = {
     vultr = vultr
   }
 
-  name = "mes-prod"
+  name = "example"
   region               = "fra"
   kubernetes_version   = "v1.37.1+1"
   ha_controlplanes     = true
@@ -129,7 +149,7 @@ module "kubernetes_cluster" {
 
   additional_node_pools = {
     workload = {
-      label         = "mes-workload"
+      label         = "workload"
       plan          = "vc2-2c-4gb"
       node_quantity = 2
       taints = [{
@@ -161,14 +181,14 @@ provider "kubernetes" {
 ```
 
 If you need a kubeconfig file rather than provider arguments - for `kubectl`, or
-for a CI job - compose one from the same values, the way `infra_kubeconfig` in
-the root `infra.tf` does: a `clusters` entry carrying `server` and
-`certificate-authority-data`, and a `users` entry carrying `token`.
+for a CI job - compose one from the same values: a `clusters` entry carrying
+`server` and `certificate-authority-data`, and a `users` entry carrying `token`.
 
 ## `kubernetes_version`
 
-VKE only accepts versions it still offers, so the default will drift out of
-date. List the valid values with:
+`kubernetes_version` is required. VKE only accepts versions it still offers, so
+a version pinned in calling code will eventually be rejected at apply. List the
+valid values with:
 
 ```sh
 curl -H "Authorization: Bearer $VULTR_API_KEY" https://api.vultr.com/v2/kubernetes/versions
@@ -218,4 +238,3 @@ provider reads the description back and it is not Computed, so leaving it unset
 would plan to overwrite Vultr's value with the module default (Vultr names
 VKE-created VPCs `VKE_Network_<cluster-id>`). `vpc_subnet` and
 `vpc_subnet_mask` can safely be left unset.
-
