@@ -169,9 +169,8 @@ variable "node_pool_max_nodes" {
 }
 
 variable "node_pool_user_data" {
-  type      = string
-  default   = null
-  sensitive = true
+  type    = string
+  default = null
 
   description = "Base64 encoded cloud-init user data applied to nodes in the default node pool."
 }

@@ -23,6 +23,8 @@ tagged release. Keep the README in sync with the code:
   `## Cost` section and bump its "as of" date.
 - If a cluster default changes (e.g. `enable_firewall`), update the
   `## Minimal cluster` table too.
+- Record every behavior, default, or public-interface change in `CHANGELOG.md`
+  under `[Unreleased]` (Added / Changed / Fixed / Security).
 
 ## Development loop
 
