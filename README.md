@@ -234,9 +234,8 @@ Secure by default where the module can be; the rest is your responsibility:
   (never in plan output), but they *are* written to Terraform state. Protect the
   state file, don't commit or log it, and rotate the token if it leaks.
 - **`node_pool_user_data` (cloud-init) runs as root on every node** and is stored
-  in state. Never put secrets — keys, tokens, join credentials — in it. The same
-  applies to `additional_node_pools[].user_data`, which is *not* marked
-  `sensitive` because it is nested inside a map.
+  in state. Never put secrets — keys, tokens, join credentials — in it, or in
+  `additional_node_pools[].user_data`.
 - **Worker nodes get public IPv4 addresses.** For tighter ingress, attach VPC
   firewall rules for only the ports you expose (e.g. NodePort `30000-32767`).
   The pod (`cluster_subnet`) and service (`service_subnet`) CIDRs are
@@ -293,7 +292,7 @@ Inputs grouped by the resource they configure.
 | `node_pool_auto_scaler` | Enable the autoscaler on the default pool. | `false` |
 | `node_pool_min_nodes` | Autoscaler minimum for the default pool. | `1` |
 | `node_pool_max_nodes` | Autoscaler maximum for the default pool. | `1` |
-| `node_pool_user_data` | Base64 cloud-init user data (sensitive). | `null` |
+| `node_pool_user_data` | Base64 cloud-init user data. | `null` |
 | `node_pool_labels` | Labels applied to default-pool nodes. | `{}` |
 | `node_pool_taints` | Taints applied to default-pool nodes. | `[]` |
 
