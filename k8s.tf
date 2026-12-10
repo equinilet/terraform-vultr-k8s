@@ -66,8 +66,8 @@ resource "vultr_kubernetes" "this" {
 
       # `enable_firewall` is ForceNew too, and the provider never reads it back
       # either - it only exposes the computed `firewall_group_id`. So state holds
-      # null while config supplies the `false` default, and that null -> false
-      # shows up as a ForceNew difference.
+      # null while config supplies the (non-null) default, and that null ->
+      # default shows up as a ForceNew difference.
       #
       # Terraform only surfaces it once something else on this resource needs
       # updating, at which point it turns that ordinary update into a full

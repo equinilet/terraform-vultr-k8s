@@ -87,14 +87,41 @@ smallest cluster VKE accepts:
 | Region | whatever `region` you pass (e.g. `lhr`) |
 | Kubernetes version | whatever `kubernetes_version` you pass |
 | Control planes | single (no HA) |
-| Managed firewall | off |
+| Managed firewall | on (Vultr managed firewall) |
 | Node pools | one, labelled `<name>-default` |
 | Nodes | 1 |
 | Node plan | whatever `node_pool_plan` you pass (e.g. `vc2-1c-2gb` — 1 vCPU / 2 GB / 55 GB SSD) |
 | Autoscaler | off |
 
-At the smallest plan that is roughly $10/month for the single worker node, plus
-the control plane.
+See [Cost](#cost) for a pricing estimate of the default cluster.
+
+## High availability
+
+`ha_controlplanes` defaults to `false` — a single control plane — to keep costs
+down for development and staging. For production, set `ha_controlplanes = true`
+so a control-plane failure doesn't take the cluster's API down; it costs extra.
+
+## Cost
+
+Estimated monthly cost of a cluster created with the defaults — one worker node
+on the smallest plan (`vc2-1c-2gb`), a single control plane, managed firewall on
+— **as of December 2026**:
+
+| Component | Est. monthly cost |
+|---|---|
+| Control plane (single) | ~$10 |
+| 1× worker node (`vc2-1c-2gb`) | ~$10 |
+| **Total** | **~$20/month** |
+
+What moves this number:
+
+- `node_pool_plan` / `node_pool_quantity` and `additional_node_pools` scale the
+  worker cost per node, per plan.
+- `ha_controlplanes = true` runs three control planes instead of one.
+- `region` — Vultr instance pricing varies by location.
+
+Prices are estimates and change over time; confirm against Vultr's current
+pricing before relying on them.
 
 ## Usage
 
@@ -193,6 +220,108 @@ valid values with:
 ```sh
 curl -H "Authorization: Bearer $VULTR_API_KEY" https://api.vultr.com/v2/kubernetes/versions
 ```
+
+## Security
+
+Secure by default where the module can be; the rest is your responsibility:
+
+- **Managed firewall is on by default** (`enable_firewall = true`). Vultr then
+  provisions the firewall group the cluster needs (control plane ↔ node, node ↔
+  node). Only set `enable_firewall = false` deliberately — it leaves nodes on
+  Vultr's default network posture, and the flag is ForceNew.
+- **`client_token` and `cluster_ca_certificate` are cluster credentials.** The
+  token is a long-lived cluster-admin bearer token. Both outputs are `sensitive`
+  (never in plan output), but they *are* written to Terraform state. Protect the
+  state file, don't commit or log it, and rotate the token if it leaks.
+- **`node_pool_user_data` (cloud-init) runs as root on every node** and is stored
+  in state. Never put secrets — keys, tokens, join credentials — in it. The same
+  applies to `additional_node_pools[].user_data`, which is *not* marked
+  `sensitive` because it is nested inside a map.
+- **Worker nodes get public IPv4 addresses.** For tighter ingress, attach VPC
+  firewall rules for only the ports you expose (e.g. NodePort `30000-32767`).
+  The pod (`cluster_subnet`) and service (`service_subnet`) CIDRs are
+  Vultr-assigned, so treat them as shared, not private, ranges.
+- **OIDC is off by default.** If you enable it (`oidc_issuer_url` etc.), get the
+  issuer and client configuration right — a misconfigured OIDC setup weakens
+  cluster authentication.
+
+### Managed firewall vs VPC firewall rules
+
+This module enables VKE's **managed firewall** but does **not** create VPC
+firewall rules. They are different things:
+
+- **Managed firewall** (`enable_firewall = true`) — Vultr provisions the rules
+  the cluster needs to run: control plane ↔ node and node ↔ node traffic. It
+  guards the cluster's own plumbing, not what you choose to expose.
+- **VPC firewall rules** (`vultr_firewall_group` / `vultr_firewall_rule`) — these
+  are **not managed by this module**. They are the fine-grained, source-restricted
+  rules you add in your own root configuration.
+
+You need VPC firewall rules whenever the cluster exposes something that must be
+restricted by source:
+
+- a NodePort service (`30000-32767`) reachable from the internet
+- SSH access to nodes, limited to a bastion or VPN range
+- any workload that must only be reachable from specific IPs or peered networks
+
+Without them, the managed firewall lets the cluster run, but anything you publish
+(a `LoadBalancer` service, a NodePort, node SSH) is only as restricted as the
+service itself — add `vultr_firewall_group` / `vultr_firewall_rule` resources in
+your root module to lock it down.
+
+## Resources
+
+Inputs grouped by the resource they configure.
+
+### `vultr_kubernetes` (cluster + default node pool)
+
+| Variable | Meaning | Default |
+|---|---|---|
+| `name` | Cluster label; also forms the default node pool label. | required |
+| `region` | Vultr region to deploy into. | required |
+| `kubernetes_version` | Kubernetes version offered by VKE. | required |
+| `ha_controlplanes` | Run a highly available control plane. | `false` |
+| `enable_firewall` | Vultr managed firewall group for the cluster. | `true` |
+| `vpc_id` | Existing VPC to run in; `null` creates a dedicated one. | `null` |
+| `oidc_issuer_url` | OIDC issuer URL. | `null` |
+| `oidc_client_id` | OIDC client ID. | `null` |
+| `oidc_username_claim` | OIDC username claim. | `null` |
+| `oidc_groups_claim` | OIDC groups claim. | `null` |
+| `node_pool_label` | Label prefix for default-pool nodes. | `null` → `<name>-default` |
+| `node_pool_plan` | Plan (instance type) for the default pool. | required |
+| `node_pool_quantity` | Number of nodes in the default pool. | `1` |
+| `node_pool_auto_scaler` | Enable the autoscaler on the default pool. | `false` |
+| `node_pool_min_nodes` | Autoscaler minimum for the default pool. | `1` |
+| `node_pool_max_nodes` | Autoscaler maximum for the default pool. | `1` |
+| `node_pool_user_data` | Base64 cloud-init user data (sensitive). | `null` |
+| `node_pool_labels` | Labels applied to default-pool nodes. | `{}` |
+| `node_pool_taints` | Taints applied to default-pool nodes. | `[]` |
+
+### `vultr_kubernetes_node_pools` (additional node pools)
+
+Each entry in `additional_node_pools` is keyed by pool name; every key below is a
+field of that entry.
+
+| Key | Meaning | Default |
+|---|---|---|
+| `label` | Node-pool label. | required |
+| `plan` | Plan (instance type) for the pool. | required |
+| `node_quantity` | Number of nodes. | required |
+| `auto_scaler` | Enable the autoscaler. | `false` |
+| `min_nodes` | Autoscaler minimum. | `1` |
+| `max_nodes` | Autoscaler maximum. | `1` |
+| `user_data` | Base64 cloud-init user data. | `null` |
+| `tag` | Vultr tag applied to pool nodes. | `null` |
+| `labels` | Node labels. | `{}` |
+| `taints` | Node taints. | `[]` |
+
+### `vultr_vpc` / `data.vultr_vpc` (VPC)
+
+| Variable | Meaning | Default |
+|---|---|---|
+| `vpc_id` | `null` creates a dedicated VPC; set reuses an existing one. | `null` |
+| `vpc_description` | Description of the VPC this module creates. | `null` → `<name>-vpc` |
+| `region` | Region of the created VPC (same as the cluster). | required |
 
 ## Outputs
 

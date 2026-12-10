@@ -15,7 +15,9 @@ returns its kubeconfig.
 - `k8s.tf` — `vultr_kubernetes` cluster and additional node pools.
 - `vpc.tf` — create-or-lookup of the cluster VPC.
 - `variables.tf` / `outputs.tf` — the public interface.
-- `README.md` — registry-facing docs; keep Inputs/Outputs in sync.
+- `README.md` — registry-facing docs. Keep `## Outputs`, `## Resources`, and
+  `## Minimal cluster` in sync with `outputs.tf` / `variables.tf`; refresh
+  `## Cost` (and its "as of" date) when cost-affecting defaults change.
 
 ## Development loop
 

@@ -14,8 +14,15 @@ and no `kubectl`/`helm`. Root modules consume this module; everything deployed
 
 Do not change the module's public interface (variables, outputs, defaults)
 lightly. Every such change is breaking for consumers and must ship in a newly
-tagged release. Keep the README's Outputs (and any Inputs) table in sync with
-`outputs.tf` / `variables.tf`.
+tagged release. Keep the README in sync with the code:
+
+- `## Outputs` and `## Resources` must match `outputs.tf` / `variables.tf` — when
+  you add, remove, rename, or re-default a variable, update its row under the
+  right resource.
+- If a cost-affecting default changes (plans, node counts, HA), refresh the
+  `## Cost` section and bump its "as of" date.
+- If a cluster default changes (e.g. `enable_firewall`), update the
+  `## Minimal cluster` table too.
 
 ## Development loop
 

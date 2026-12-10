@@ -51,9 +51,13 @@ variable "ha_controlplanes" {
 
 variable "enable_firewall" {
   type    = bool
-  default = false
+  default = true
 
-  description = "Create the cluster with a Vultr managed firewall group."
+  description = <<-EOT
+    Create the cluster with a Vultr managed firewall group. Enabled by default;
+    disable only if you restrict node access another way (e.g. VPC firewall
+    rules). Changing this recreates the cluster.
+  EOT
 }
 
 variable "vpc_id" {
@@ -165,8 +169,9 @@ variable "node_pool_max_nodes" {
 }
 
 variable "node_pool_user_data" {
-  type    = string
-  default = null
+  type      = string
+  default   = null
+  sensitive = true
 
   description = "Base64 encoded cloud-init user data applied to nodes in the default node pool."
 }
