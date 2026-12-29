@@ -25,3 +25,9 @@ project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
   `vultr` provider (no account required).
 - `Makefile`, `.editorconfig`, `skills/`, and `pre-commit` / `terraform-docs`
   configuration.
+
+### Security
+
+- Pinned GitHub Actions in the CI workflow to full commit SHAs
+  (`actions/checkout` v7.0.1, `hashicorp/setup-terraform` v4.0.1) so builds
+  cannot be affected by a retagged or compromised mutable tag.
